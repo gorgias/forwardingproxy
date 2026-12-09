@@ -7,6 +7,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/base64"
 	"io"
 	"log"
@@ -24,6 +25,7 @@ type Proxy struct {
 	Logger              *zap.Logger
 	AuthUser            string
 	AuthPass            string
+	AuthPass2           string
 	Avoid               string
 	ForwardingHTTPProxy *httputil.ReverseProxy
 	DestDialTimeout     time.Duration
@@ -38,7 +40,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if p.AuthUser != "" && p.AuthPass != "" {
 		user, pass, ok := parseBasicProxyAuth(r.Header.Get("Proxy-Authorization"))
-		if !ok || user != p.AuthUser || pass != p.AuthPass {
+		if !ok || user != p.AuthUser || !p.validPassword(pass) {
 			p.Logger.Warn("Authorization attempt with invalid credentials")
 			http.Error(w, http.StatusText(http.StatusProxyAuthRequired), http.StatusProxyAuthRequired)
 			return
@@ -50,6 +52,17 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		p.handleTunneling(w, r)
 	}
+}
+
+// validPassword reports whether pass equals AuthPass or, when it is set,
+// AuthPass2. Both comparisons always run and take constant time.
+func (p *Proxy) validPassword(pass string) bool {
+	match := subtle.ConstantTimeCompare([]byte(pass), []byte(p.AuthPass))
+	match2 := subtle.ConstantTimeCompare([]byte(pass), []byte(p.AuthPass2))
+	if p.AuthPass2 == "" {
+		match2 = 0
+	}
+	return match|match2 == 1
 }
 
 func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {
