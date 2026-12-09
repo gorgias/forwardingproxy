@@ -9,6 +9,7 @@ package main
 import (
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"io"
 	"log"
 	"net"
@@ -38,9 +39,13 @@ type Proxy struct {
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.Logger.Info("Incoming request", zap.String("host", r.Host))
 
-	if p.AuthUser != "" && p.AuthPass != "" {
+	// A second password without a user and first password is a
+	// misconfiguration: refuse every request rather than run without
+	// authentication.
+	authOn := p.AuthUser != "" && p.AuthPass != ""
+	if authOn || p.AuthPass2 != "" {
 		user, pass, ok := parseBasicProxyAuth(r.Header.Get("Proxy-Authorization"))
-		if !ok || user != p.AuthUser || !p.validPassword(pass) {
+		if !authOn || !ok || user != p.AuthUser || !p.validPassword(pass) {
 			p.Logger.Warn("Authorization attempt with invalid credentials")
 			http.Error(w, http.StatusText(http.StatusProxyAuthRequired), http.StatusProxyAuthRequired)
 			return
@@ -63,6 +68,15 @@ func (p *Proxy) validPassword(pass string) bool {
 		match2 = 0
 	}
 	return match|match2 == 1
+}
+
+// checkAuthFlags refuses a second password without a user and a first
+// password, which would otherwise leave the proxy without authentication.
+func checkAuthFlags(user, pass, pass2 string) error {
+	if pass2 != "" && (user == "" || pass == "") {
+		return errors.New("-pass2 requires -user and -pass")
+	}
+	return nil
 }
 
 func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request) {

@@ -45,6 +45,10 @@ func main() {
 
 	flag.Parse()
 
+	if err := checkAuthFlags(*flagAuthUser, *flagAuthPass, *flagAuthPass2); err != nil {
+		log.Fatalln("Error:", err)
+	}
+
 	c := zap.NewProductionConfig()
 	c.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
 
