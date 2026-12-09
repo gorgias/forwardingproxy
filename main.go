@@ -19,13 +19,14 @@ import (
 
 func main() {
 	var (
-		flagCertPath = flag.String("cert", "", "Filepath to certificate")
-		flagKeyPath  = flag.String("key", "", "Filepath to private key")
-		flagAddr     = flag.String("addr", "", "Server address")
-		flagAuthUser = flag.String("user", "", "Server authentication username")
-		flagAuthPass = flag.String("pass", "", "Server authentication password")
-		flagAvoid    = flag.String("avoid", "", "Site to be avoided")
-		flagVerbose  = flag.Bool("verbose", false, "Set log level to DEBUG")
+		flagCertPath  = flag.String("cert", "", "Filepath to certificate")
+		flagKeyPath   = flag.String("key", "", "Filepath to private key")
+		flagAddr      = flag.String("addr", "", "Server address")
+		flagAuthUser  = flag.String("user", "", "Server authentication username")
+		flagAuthPass  = flag.String("pass", "", "Server authentication password")
+		flagAuthPass2 = flag.String("pass2", "", "Optional second server authentication password, also accepted when set")
+		flagAvoid     = flag.String("avoid", "", "Site to be avoided")
+		flagVerbose   = flag.Bool("verbose", false, "Set log level to DEBUG")
 
 		flagDestDialTimeout         = flag.Duration("destdialtimeout", 10*time.Second, "Destination dial timeout")
 		flagDestReadTimeout         = flag.Duration("destreadtimeout", 5*time.Second, "Destination read timeout")
@@ -43,6 +44,10 @@ func main() {
 	)
 
 	flag.Parse()
+
+	if err := checkAuthFlags(*flagAuthUser, *flagAuthPass, *flagAuthPass2); err != nil {
+		log.Fatalln("Error:", err)
+	}
 
 	c := zap.NewProductionConfig()
 	c.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
@@ -65,6 +70,7 @@ func main() {
 		Logger:              logger,
 		AuthUser:            *flagAuthUser,
 		AuthPass:            *flagAuthPass,
+		AuthPass2:           *flagAuthPass2,
 		DestDialTimeout:     *flagDestDialTimeout,
 		DestReadTimeout:     *flagDestReadTimeout,
 		DestWriteTimeout:    *flagDestWriteTimeout,
@@ -131,4 +137,3 @@ func main() {
 	<-idleConnsClosed
 	p.Logger.Info("Server stopped")
 }
-
