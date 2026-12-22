@@ -88,6 +88,8 @@ func main() {
 		WriteTimeout:      *flagServerWriteTimeout,
 		IdleTimeout:       *flagServerIdleTimeout,
 		TLSNextProto:      map[string]func(*http.Server, *tls.Conn, http.Handler){}, // Disable HTTP/2
+		// TLS 1.0 and 1.1 are deprecated (RFC 8996); only TLS 1.2 and 1.3 are accepted (PLTIRS-14895).
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 	}
 
 	if *flagLetsEncrypt {
@@ -106,6 +108,7 @@ func main() {
 
 		s.Addr = ":https"
 		s.TLSConfig = m.TLSConfig()
+		s.TLSConfig.MinVersion = tls.VersionTLS12
 	}
 
 	idleConnsClosed := make(chan struct{})
